@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="430" viewBox="0 0 880 430" role="img" aria-labelledby="title desc">
+<title id="title">What happens to an escalated request</title><desc id="desc">Time runs down the page. The gateway holds an escalated request until a reviewer approves it. Rejection returns a denial without an upstream call.</desc>
+<rect x="0" y="0" width="880" height="430" rx="0" fill="#f7f9fb" stroke="none"/>
+<text x="30" y="43" font-family="Helvetica, Arial, sans-serif" font-size="27" font-weight="700" text-anchor="start" fill="#172e42">What happens to an escalated request</text>
+<rect x="23" y="72" width="144" height="39" rx="7" fill="#dce8ef" stroke="none"/>
+<text x="95" y="97" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#172e42">Agent</text>
+<line x1="95" y1="111" x2="95" y2="365" stroke="#a0b2be" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="251" y="72" width="144" height="39" rx="7" fill="#dce8ef" stroke="none"/>
+<text x="323" y="97" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#172e42">Gateway</text>
+<line x1="323" y1="111" x2="323" y2="365" stroke="#a0b2be" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="483" y="72" width="144" height="39" rx="7" fill="#dce8ef" stroke="none"/>
+<text x="555" y="97" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#172e42">Reviewer</text>
+<line x1="555" y1="111" x2="555" y2="365" stroke="#a0b2be" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="713" y="72" width="144" height="39" rx="7" fill="#dce8ef" stroke="none"/>
+<text x="785" y="97" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#172e42">APISIX</text>
+<line x1="785" y1="111" x2="785" y2="365" stroke="#a0b2be" stroke-width="2" stroke-dasharray="5 5"/>
+<line x1="95" y1="149" x2="323" y2="149" stroke="#244e75" stroke-width="2"/>
+<polygon fill="#244e75" points="323.0,149.0 314.0,145.0 314.0,153.0"/>
+<text x="209.0" y="140" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="500" text-anchor="middle" fill="#244e75">Submit request</text>
+<line x1="323" y1="201" x2="95" y2="201" stroke="#244e75" stroke-width="2"/>
+<polygon fill="#244e75" points="95.0,201.0 104.0,205.0 104.0,197.0"/>
+<text x="209.0" y="192" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="500" text-anchor="middle" fill="#244e75">Return approval ID</text>
+<rect x="336" y="157" width="173" height="30" rx="5" fill="#ffedcb" stroke="none"/>
+<text x="347" y="178" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="600" text-anchor="start" fill="#172e42">Hold request in memory</text>
+<line x1="555" y1="261" x2="323" y2="261" stroke="#126359" stroke-width="2"/>
+<polygon fill="#126359" points="323.0,261.0 332.0,265.0 332.0,257.0"/>
+<text x="439.0" y="252" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="500" text-anchor="middle" fill="#126359">Approve held request</text>
+<line x1="323" y1="313" x2="785" y2="313" stroke="#126359" stroke-width="2"/>
+<polygon fill="#126359" points="785.0,313.0 776.0,309.0 776.0,317.0"/>
+<text x="554.0" y="304" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="500" text-anchor="middle" fill="#126359">Forward approved request</text>
+<line x1="323" y1="355" x2="555" y2="355" stroke="#126359" stroke-width="2"/>
+<polygon fill="#126359" points="555.0,355.0 546.0,351.0 546.0,359.0"/>
+<text x="439.0" y="346" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="500" text-anchor="middle" fill="#126359">Return routing result</text>
+<text x="30" y="403" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#172e42">A rejection settles the pending request with a denial. A repeated review returns a conflict.</text>
+</svg>

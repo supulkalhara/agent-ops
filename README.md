@@ -1,16 +1,35 @@
 # AgentOps
 
-AgentOps is a self-hosted FastAPI gateway for agents that call tools or upstream services over HTTP. Each request names an agent and a destination. The gateway checks the request against that agent’s policy and can forward it, deny it, or hold it for a reviewer. The sample policy gives procurement, research and operations agents different permissions.
+AgentOps is a self-hosted policy gateway for HTTP calls made by software agents. A procurement agent can be authorized to check a budget while a particular request still needs a human decision. AgentOps checks the caller’s permissions, evaluates the proposed action, and can retain the request until a reviewer decides whether it should reach the upstream service.
 
-## Follow a request
+[Quickstart](#run-locally) · [Request decisions](#how-the-gateway-decides) · [Approval lifecycle](#what-a-reviewer-approves) · [Tests](#reproduce-the-approval-behavior) · [HTTP reference](docs/api.md)
 
-![Enforcement flow from agent identity and limits through the scanner and council to denial, human review or APISIX routing](docs/images/gateway-request-decisions.svg)
+![Request path through the policy gate, scanner and council to denial, human review or routing](docs/images/gateway-request-decisions.svg)
 
-1. The gateway checks the agent’s identity, enabled state and destination. For requests that declare a tool, it checks the tool allow-list. The connection can also specify a request rate, a per-transaction cap and a daily spend limit.
-2. The LLM Guard adapter scans the payload. The LangGraph council combines scanner signals with keyword and context rules to reach a decision. Its current scoring runs locally in code.
-3. In enforcement mode, an allowed request goes to APISIX. An escalation can create a pending approval. Approving the held request resumes routing. Monitor mode records the decision the gateway would have made while continuing to enforce identity and destination controls.
+## How the gateway decides
 
-The HTTP layer, policy pipeline and external adapters have separate entry points. [API handlers](src/agent_ops/api/app.py) · [Decision pipeline](src/agent_ops/domain/gateway.py) · [Adapter implementations](src/agent_ops/adapters) · [Architecture and approval sequence](docs/architecture.md)
+| Stage | Evidence it uses | Effect on a request |
+| --- | --- | --- |
+| Connection policy | Agent credential, enabled state, destination and declared tool | Checks who may make the call and where it may go. The same identity and allow-list checks apply in monitor mode. |
+| Resource limits | Recent requests for this agent, the submitted amount and the agent’s daily spend | Enforces the configured rate and spend limits. Normal enforced calls record spend after successful routing. |
+| Verification and council | Scanner flags, confidence, payload and configured context rules | A LangGraph risk node and context node feed an arbiter. The current implementation uses deterministic heuristics. |
+| Routing and audit | Decision, effective payload and destination | APISIX forwards allowed traffic. The API attempts to write the decision and its reasoning to Qdrant. |
+
+The arbiter first considers policy alignment. A context violation yields a denial. For an aligned request it compares the risk score with the configured denial and escalation thresholds. A held request returns an approval ID. When human review is disabled, an escalation is denied. The sample YAML defines separate policies for procurement, research and operations agents. [Sample policy](agentops.yaml) · [Council implementation](src/agent_ops/council/validator_council.py) · [Pipeline](src/agent_ops/domain/gateway.py)
+
+## What a reviewer approves
+
+![Approval sequence showing when the agent receives its approval ID and when the gateway first contacts APISIX](docs/images/human-approval-sequence.svg)
+
+An escalation stores the submitted request, its context, the scanner analysis and the council result together. The agent gets a response while the outbound call is still on hold. A reviewer lists pending items with `GET /governance/approvals` and submits a decision to `POST /governance/approvals/{approval_id}/decision`. For an approval, the stored request supplies the routing input. A rejection settles the record without forwarding it.
+
+For example, a reviewer can attach a comment to the decision.
+
+```json
+{"action":"approve","reviewer":"procurement-review","comment":"Purchase order checked against the budget."}
+```
+
+A second decision on a settled approval returns HTTP 409. An unknown approval ID returns 404. The sample policy gives a reviewer 60 minutes and defaults to denial on timeout. Expiry is evaluated when the store is accessed. Keep the review and reload endpoints restricted to trusted operators. [Approval store](src/agent_ops/domain/approvals.py) · [Review endpoints](src/agent_ops/api/app.py)
 
 ## Run locally
 
@@ -38,17 +57,22 @@ curl -sS http://localhost:8000/gateway/process \
 
 The destination and tool match the sample allow-lists. Successful forwarding also requires an APISIX route and a reachable upstream for that destination. The response includes a request ID and decision. A held request includes an approval ID.
 
-## Operate the gateway
+## Reproduce the approval behavior
 
-| Task | Endpoint |
-| --- | --- |
-| Inspect pending requests | `GET /governance/approvals` |
-| Approve or reject a held request | `POST /governance/approvals/{approval_id}/decision` |
-| Apply an edited policy | `POST /config/reload` |
-| Query available audit records | `GET /audit/search?q=...` |
-| Check service readiness | `GET /readyz` |
+After installing the development dependencies below, run the two targeted suites. They exercise different claims about the system.
 
-Rate counters, spend accounting and pending approvals live in process memory. A restart or policy reload rebuilds that state. Audit writes to Qdrant are best effort, and audit search uses hash-derived vectors. Restrict access to the review and reload endpoints to trusted operators. The gateway accepts tool metadata through its HTTP API. A native MCP transport is outside the current implementation. [Configuration reference](docs/configuration.md) · [HTTP API](docs/api.md)
+```sh
+pytest tests/council/test_council.py::TestArbiter
+pytest tests/domain/test_governance.py::TestHumanApprovalFlow
+```
+
+The arbiter tests exercise low, moderate and high risk, plus context misalignment. The approval tests inject an escalation. They expect the stub router to receive zero calls while a request is pending, one after approval and zero after rejection. They also check repeated review and expiry. These tests isolate decision logic from scanner availability and upstream latency. [Arbiter tests](tests/council/test_council.py) · [Approval tests](tests/domain/test_governance.py)
+
+## Deployment boundaries
+
+- **State belongs to one gateway process.** Rate limits use a sliding window and spend totals use a UTC calendar day. A restart or `POST /config/reload` rebuilds the in-memory counters, ledger and pending queue. Separate replicas have separate state. [Enforcement primitives](src/agent_ops/domain/enforcement.py)
+- **Audit writes are best effort.** Records include a request ID, destination, decision and reasoning. Audit search uses hash-derived vectors, so a similarity score should not be interpreted as semantic evidence. [Qdrant adapter](src/agent_ops/adapters/qdrant_logger.py)
+- **The integration surface is HTTP.** Tool names travel in request metadata. The Compose stack includes LiteLLM and Ollama, while the council’s shipped decision path runs its rules in Python. [Configuration reference](docs/configuration.md) · [System architecture](docs/architecture.md)
 
 ## Develop and test
 
